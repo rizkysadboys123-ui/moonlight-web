@@ -245,30 +245,52 @@ function buildUrl(){
   });
   return url.toString();
 }
-$("generatorForm").addEventListener("submit",async e=>{
-  e.preventDefault();if(!activeTool)return;
-  const url=buildUrl();const btn=$("generateBtn");btn.disabled=true;btn.innerHTML='<i data-lucide="loader-circle"></i> Generating...';iconRefresh();
-  $("previewStatus").textContent="PROCESSING";log("Requesting image...\n"+url);
-  try{
-    const response=await fetch(url,{method:"GET"});
-    if(!response.ok)throw new Error(`API returned HTTP ${response.status}`);
-    const contentType=response.headers.get("content-type")||"";
-    if(contentType.includes("application/json")||contentType.includes("text/")){
-      const body=await response.text();throw new Error("API returned text/JSON instead of an image binary:\n"+body.slice(0,500));
-    }
-    const blob=await response.blob();
-    if(!blob.size)throw new Error("The API returned an empty file.");
-    if(currentObjectUrl)URL.revokeObjectURL(currentObjectUrl);
-    currentBlob=blob;currentObjectUrl=URL.createObjectURL(blob);
-    $("resultImage").src=currentObjectUrl;$("resultImage").style.display="block";$("emptyState").style.display="none";
-    $("downloadBtn").disabled=false;$("previewStatus").textContent="IMAGE READY";
-    $("resultMeta").textContent=`${(blob.type||"image").toUpperCase()} · ${(blob.size/1024).toFixed(1)} KB`;
-    log(`Image generated successfully.\nType: ${blob.type||"unknown"}\nSize: ${blob.size.toLocaleString()} bytes\nEndpoint: ${activeTool.path}`);
-  }catch(err){
-    $("previewStatus").textContent="REQUEST FAILED";
-    log("Generation failed: "+err.message+"\n\nIf this is a CORS error, the API server must allow requests from this website. A browser-only HTML page cannot bypass CORS.","error");
-  }finally{btn.disabled=false;btn.innerHTML='<i data-lucide="sparkles"></i> Generate image';iconRefresh();}
+$("generatorForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!activeTool) return;
+
+  const url = buildUrl();
+  const btn = $("generateBtn");
+
+  btn.disabled = true;
+  btn.textContent = "Generating...";
+  $("previewStatus").textContent = "PROCESSING";
+
+  log("Meminta gambar dari API...\n" + url);
+
+  const img = new Image();
+
+  img.onload = () => {
+    $("resultImage").src = url;
+    $("resultImage").style.display = "block";
+    $("emptyState").style.display = "none";
+
+    $("previewStatus").textContent = "IMAGE READY";
+    $("resultMeta").textContent = "IMAGE GENERATED";
+
+    $("downloadBtn").disabled = false;
+
+    log("Gambar berhasil ditampilkan!", "success");
+
+    btn.disabled = false;
+    btn.textContent = "Generate image";
+  };
+
+  img.onerror = () => {
+    $("previewStatus").textContent = "REQUEST FAILED";
+
+    log(
+      "Gagal menampilkan gambar. Periksa endpoint API atau format respons API.",
+      "error"
+    );
+
+    btn.disabled = false;
+    btn.textContent = "Generate image";
+  };
+
+  img.src = url;
 });
+
 $("downloadBtn").addEventListener("click",()=>{
   if(!currentObjectUrl||!currentBlob)return;
   const a=document.createElement("a");a.href=currentObjectUrl;a.download=`moonlight-${activeTool?.id||"image"}-${Date.now()}.${extensionFor(currentBlob.type)}`;
